@@ -1,0 +1,58 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+wheels/
+*.egg
+PKG-INFO
+
+# Unit test / coverage reports
+.coverage
+.coverage.*
+.cache
+.pytest_cache/
+.tox/
+htmlcov/
+nosetests.xml
+coverage.xml
+*.cover
+
+# Generated artifacts (default nw-microgen output directory)
+outputs/
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+
+# mypy / linters
+.mypy_cache/
+.dmypy.json
+.ruff_cache/
+
+# Jupyter
+.ipynb_checkpoints
+
+# IDEs
+.vscode/
+.idea/
+
+# Claude Code local state
+.claude/
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db

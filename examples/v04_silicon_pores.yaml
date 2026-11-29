@@ -1,0 +1,107 @@
+schema_version: "0.5"
+name: mi-sic-sic-with-residual-silicon
+units: mm
+# One project seed. Every stochastic stream is derived from it by namespace, so
+# the tows, the silicon, and the pores are independent of one another.
+seed: 20250818
+void_material_id: 0
+materials:
+  - {id: 0, name: void}
+  - {id: 1, name: SiC matrix}
+  - {id: 2, name: homogenized SiC warp tow}
+  - {id: 3, name: homogenized SiC weft tow}
+  - {id: 4, name: residual free silicon}
+domain:
+  type: flat
+  length: 2.0
+  width: 2.0
+laminate:
+  layers:
+    - type: woven
+      name: plain fabric
+      thickness: 0.44
+      angle_deg: 0.0
+      nesting_offset: [0.0, 0.0]
+      weave:
+        pattern: {kind: plain}
+        warp:
+          spacing: 1.0
+          width: 0.68
+          height: 0.18
+          section_power: 2.8
+          fiber_volume_fraction: 0.42
+        weft:
+          spacing: 1.0
+          width: 0.68
+          height: 0.18
+          section_power: 2.8
+          fiber_volume_fraction: 0.42
+        matrix_material_id: 1
+        warp_material_id: 2
+        weft_material_id: 3
+        crossover_gap: 0.03
+    - type: woven
+      name: plain fabric 2
+      thickness: 0.44
+      angle_deg: 0.0
+      # Half a tow spacing of nesting, which still tiles the 2.0 mm cell.
+      nesting_offset: [0.5, 0.5]
+      weave:
+        pattern: {kind: plain}
+        warp:
+          spacing: 1.0
+          width: 0.68
+          height: 0.18
+          section_power: 2.8
+          fiber_volume_fraction: 0.42
+        weft:
+          spacing: 1.0
+          width: 0.68
+          height: 0.18
+          section_power: 2.8
+          fiber_volume_fraction: 0.42
+        matrix_material_id: 1
+        warp_material_id: 2
+        weft_material_id: 3
+        crossover_gap: 0.03
+voxel:
+  enabled: true
+  spacing: [0.05, 0.05, 0.055]
+  padding_cells: 0
+  chunk_size_x: 16
+  formats: [npz,vti]
+mesh:
+  enabled: false
+# Melt-infiltrated SiC/SiC keeps a few percent unreacted silicon, mostly in the
+# matrix pockets between tows and as a coating along tow surfaces.
+silicon:
+  enabled: true
+  material_id: 4
+  target_volume_fraction: 0.04
+  vf_tolerance: 0.10
+  # Voxel counts are at GENERATION resolution: coarsen the grid and these numbers
+  # describe a different physical pocket.
+  pocket_voxels: {min: 6, max: 28}
+  location_weights: {matrix: 0.7, interface: 0.2, warp: 0.05, weft: 0.05}
+  interface_shell_voxels: 2
+  aspect_ratio_max: 2.0
+  min_clearance_voxels: 1
+  exclusion_shell_voxels: 1
+# Pores are geometry records only. They never appear in a voxel field: a pore is a
+# kappa-floored damaged solid downstream, so it inherits the phase it landed on.
+pores:
+  enabled: true
+  count: 4
+  size_voxels: {min: 8, max: 20}
+  shape: ellipsoid
+  aspect_ratio_max: 2.0
+  # Pores are placed after silicon and must clear it, so a dense pocket field
+  # leaves them little room. Unplaced pores fail the pore_count check rather than
+  # shipping quietly.
+  min_clearance_voxels: 1
+  exclusion_shell_voxels: 1
+validation:
+  periodic_axes: [x, y]
+output:
+  basename: mi-sic-sic
+  directory: outputs/v04-silicon

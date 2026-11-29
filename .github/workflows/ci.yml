@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Sync dependencies
+        run: uv sync --extra dev --python ${{ matrix.python-version }}
+
+      - name: Lint
+        if: matrix.python-version == '3.11'
+        run: uv run ruff check .
+
+      - name: Test
+        run: uv run pytest --cov=nw_microgen
+
+      - name: Smoke the shipped examples
+        if: matrix.python-version == '3.11'
+        run: ./scripts/smoke_examples.sh "${RUNNER_TEMP}/smoke"
+
+      - name: Verify the installed wheel outside the source tree
+        run: |
+          uv build --wheel
+          uv venv --python ${{ matrix.python-version }} "$RUNNER_TEMP/wheel"
+          uv pip install --python "$RUNNER_TEMP/wheel/bin/python" dist/*.whl
+          cd "$RUNNER_TEMP"
+          wheel/bin/nw-microgen capabilities --json > capabilities.json
+          wheel/bin/python -c "import json; assert json.load(open('capabilities.json'))['protocol'] == 'nw-microgen.capabilities/1'"
+          wheel/bin/nw-microgen validate "$GITHUB_WORKSPACE/examples/v01_plain_weave.yaml"

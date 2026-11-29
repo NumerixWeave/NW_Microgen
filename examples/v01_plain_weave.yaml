@@ -1,0 +1,50 @@
+schema_version: "0.5"
+name: plain-sic-sic-unit-cell
+units: mm
+seed: 11
+void_material_id: 0
+materials:
+  - {id: 0, name: void}
+  - {id: 1, name: SiC matrix}
+  - {id: 2, name: homogenized SiC warp tow}
+  - {id: 3, name: homogenized SiC weft tow}
+domain:
+  type: flat
+  length: 2.0
+  width: 2.0
+laminate:
+  layers:
+    - type: woven
+      name: plain fabric
+      thickness: 0.44
+      angle_deg: 0.0
+      nesting_offset: [0.0, 0.0]
+      weave:
+        pattern: {kind: plain}
+        warp:
+          spacing: 1.0
+          width: 0.68
+          height: 0.18
+          section_power: 2.8
+          fiber_volume_fraction: 0.42
+        weft:
+          spacing: 1.0
+          width: 0.68
+          height: 0.18
+          section_power: 2.8
+          fiber_volume_fraction: 0.42
+        matrix_material_id: 1
+        warp_material_id: 2
+        weft_material_id: 3
+        crossover_gap: 0.03
+voxel:
+  enabled: true
+  spacing: [0.10, 0.10, 0.055]
+  padding_cells: 0
+  chunk_size_x: 16
+  formats: [npz, vti]
+mesh:
+  enabled: false
+output:
+  basename: plain-sic-sic
+  directory: outputs/v01-plain

@@ -1,0 +1,69 @@
+schema_version: "0.5"
+name: woven-ud-flat-laminate
+units: mm
+seed: 21
+void_material_id: 0
+materials:
+  - {id: 0, name: void}
+  - {id: 1, name: SiC matrix}
+  - {id: 2, name: homogenized SiC warp tow}
+  - {id: 3, name: homogenized SiC weft tow}
+  - {id: 4, name: homogenized UD SiC-f/SiC}
+domain:
+  type: flat
+  length: 3.0
+  width: 2.0
+laminate:
+  layers:
+    - type: woven
+      name: outer woven 0
+      thickness: 0.40
+      angle_deg: 0.0
+      weave:
+        pattern: {kind: twill, over: 2, under: 2, step: 1}
+        warp: {spacing: 0.75, width: 0.52, height: 0.16, section_power: 3.0, fiber_volume_fraction: 0.41}
+        weft: {spacing: 0.75, width: 0.52, height: 0.16, section_power: 3.0, fiber_volume_fraction: 0.41}
+        matrix_material_id: 1
+        warp_material_id: 2
+        weft_material_id: 3
+        crossover_gap: 0.03
+    - type: ud
+      name: UD +45
+      thickness: 0.18
+      material_id: 4
+      angle_deg: 45.0
+      fiber_volume_fraction: 0.48
+    - type: matrix
+      name: matrix-rich interlayer
+      thickness: 0.06
+      material_id: 1
+      interlayer: true
+    - type: ud
+      name: UD -45
+      thickness: 0.18
+      material_id: 4
+      angle_deg: -45.0
+      fiber_volume_fraction: 0.48
+    - type: woven
+      name: outer woven 90
+      thickness: 0.40
+      angle_deg: 90.0
+      nesting_offset: [0.375, 0.0]
+      weave:
+        pattern: {kind: twill, over: 2, under: 2, step: 1}
+        warp: {spacing: 0.75, width: 0.52, height: 0.16, section_power: 3.0, fiber_volume_fraction: 0.41}
+        weft: {spacing: 0.75, width: 0.52, height: 0.16, section_power: 3.0, fiber_volume_fraction: 0.41}
+        matrix_material_id: 1
+        warp_material_id: 2
+        weft_material_id: 3
+        crossover_gap: 0.03
+voxel:
+  enabled: true
+  spacing: [0.10, 0.10, 0.05]
+  chunk_size_x: 12
+  formats: [npz, vti]
+mesh:
+  enabled: false
+output:
+  basename: woven-ud-flat
+  directory: outputs/v02-laminate

@@ -1,0 +1,71 @@
+schema_version: "0.5"
+# A flat unit cell meshed for a periodic-boundary-condition workflow. Declaring
+# validation.periodic_axes does two things here: it turns on the sampler-based
+# periodicity check (as it always has), and it makes the mesh backend emit verified
+# node/cell correspondence maps plus the repeat vectors themselves, in the mesh NPZ
+# sidecar and under checks.mesh in manifest.json.
+name: plain-weave-periodic-mesh
+units: mm
+seed: 5
+void_material_id: 0
+materials:
+  - {id: 0, name: void}
+  - {id: 1, name: SiC matrix}
+  - {id: 2, name: homogenized SiC warp tow}
+  - {id: 3, name: homogenized SiC weft tow}
+domain:
+  type: flat
+  # 2.0 mm is exactly two 1.0 mm tow repeats along each in-plane axis, which is what
+  # makes the cell periodic in the first place. A 1.5 mm cell would tile nothing and
+  # the periodicity check would say so.
+  length: 2.0
+  width: 2.0
+laminate:
+  layers:
+    - type: woven
+      name: plain fabric
+      thickness: 0.44
+      angle_deg: 0.0
+      nesting_offset: [0.0, 0.0]
+      weave:
+        pattern: {kind: plain}
+        warp:
+          spacing: 1.0
+          width: 0.68
+          height: 0.18
+          section_power: 2.8
+          fiber_volume_fraction: 0.42
+        weft:
+          spacing: 1.0
+          width: 0.68
+          height: 0.18
+          section_power: 2.8
+          fiber_volume_fraction: 0.42
+        matrix_material_id: 1
+        warp_material_id: 2
+        weft_material_id: 3
+        crossover_gap: 0.03
+voxel:
+  enabled: true
+  spacing: [0.10, 0.10, 0.055]
+  padding_cells: 0
+  chunk_size_x: 16
+  formats: [npz]
+mesh:
+  enabled: true
+  cells_along: 20
+  cells_width: 20
+  cells_per_layer: 2
+  formats: [npz, vtu]
+  # Binary VTU through the optional 'vtkio' extra (meshio), zlib-compressed. The
+  # default stays 'ascii' with 'none', which needs no extra at all; this example
+  # exercises the other path, so generating it requires `uv sync --extra vtkio`
+  # (or --extra dev, which includes it). `nw-microgen generate --vtk-encoding ascii`
+  # overrides it for a run without editing this file.
+  vtk_encoding: binary
+  vtk_compression: zlib
+validation:
+  periodic_axes: [x, y]
+output:
+  basename: plain-weave-periodic
+  directory: outputs/v05-periodic-mesh

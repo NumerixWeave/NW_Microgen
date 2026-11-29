@@ -1,0 +1,1419 @@
+{
+  "$defs": {
+    "ComboVoxelSpec": {
+      "additionalProperties": false,
+      "description": "Analytic sub-voxel phase fractions and interface normals on the coarse grid.\n\nThe fractions are sampled\n**analytically at coarse resolution**, not by generating a 4x-finer volume and\ncoarsening it. There is deliberately **no second resolution knob** \u2014 the coarse\ngrid is the project's own ``voxel`` grid, and ``subsamples_per_axis`` only says\nhow finely each of those voxels is probed internally. Adding a separate combo\nresolution would let the exported fractions describe a grid nothing else in the\nproject ever produced.\n\nThe probe is a deterministic ``s**3`` midpoint lattice inside each coarse voxel,\nclassified by the same phase-precedence classifier the voxelizer uses. No RNG is\ninvolved at any point, so combo output is a pure function of the (already\nseeded) structure.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "max_chunk_points": {
+          "default": 4000000,
+          "description": "Upper bound on sub-sample points evaluated per chunk. This is a separate knob from 'voxel.chunk_size_x' on purpose: that one is calibrated for one sample per voxel, and s**3 multiplies the per-chunk point count by up to 512, so reusing it would silently scale peak memory by the same factor. Stating a point budget instead keeps peak memory flat as subsamples_per_axis changes.",
+          "minimum": 1000,
+          "title": "Max Chunk Points",
+          "type": "integer"
+        },
+        "multi_epsilon": {
+          "default": 0.02,
+          "description": "A voxel is reported as 'multi' (kind 2) when the third-largest phase fraction is STRICTLY greater than this. The exported pair and normal still describe the two dominant phases; kind 2 is the flag that says a two-phase mixing law is an approximation there.",
+          "exclusiveMaximum": 1.0,
+          "minimum": 0.0,
+          "title": "Multi Epsilon",
+          "type": "number"
+        },
+        "subsamples_per_axis": {
+          "default": 4,
+          "description": "Sub-samples per axis inside each coarse voxel; s**3 points per voxel. Cost is cubic in this number, and so is the fraction quantum (1/s**3).",
+          "maximum": 8,
+          "minimum": 2,
+          "title": "Subsamples Per Axis",
+          "type": "integer"
+        }
+      },
+      "title": "ComboVoxelSpec",
+      "type": "object"
+    },
+    "DefectsSpec": {
+      "additionalProperties": false,
+      "description": "Externally supplied defect geometry. Currently one source: an imported mask.",
+      "properties": {
+        "imported": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportedDefectMaskSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "DefectsSpec",
+      "type": "object"
+    },
+    "ElbowDomainSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "bend_angle_deg": {
+          "exclusiveMaximum": 180,
+          "exclusiveMinimum": 0,
+          "title": "Bend Angle Deg",
+          "type": "number"
+        },
+        "first_leg_length": {
+          "exclusiveMinimum": 0,
+          "title": "First Leg Length",
+          "type": "number"
+        },
+        "inner_radius": {
+          "exclusiveMinimum": 0,
+          "title": "Inner Radius",
+          "type": "number"
+        },
+        "placement": {
+          "default": "as_built",
+          "enum": [
+            "as_built",
+            "reference"
+          ],
+          "title": "Placement",
+          "type": "string"
+        },
+        "second_leg_length": {
+          "exclusiveMinimum": 0,
+          "title": "Second Leg Length",
+          "type": "number"
+        },
+        "type": {
+          "const": "elbow",
+          "default": "elbow",
+          "title": "Type",
+          "type": "string"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "number"
+        }
+      },
+      "required": [
+        "first_leg_length",
+        "second_leg_length",
+        "inner_radius",
+        "bend_angle_deg",
+        "width"
+      ],
+      "title": "ElbowDomainSpec",
+      "type": "object"
+    },
+    "FlatDomainSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "length": {
+          "exclusiveMinimum": 0,
+          "title": "Length",
+          "type": "number"
+        },
+        "type": {
+          "const": "flat",
+          "default": "flat",
+          "title": "Type",
+          "type": "string"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "number"
+        }
+      },
+      "required": [
+        "length",
+        "width"
+      ],
+      "title": "FlatDomainSpec",
+      "type": "object"
+    },
+    "ImportedDefectMaskSpec": {
+      "additionalProperties": false,
+      "description": "An externally measured defect mask, read in as **records**, never as a voxel overlay.\n\nThe package's core rule is that structure enters the *sampling model* \u2014\n``sample(point) -> fields`` \u2014 and never as a post-hoc edit of a finished array.\nAn imported mask is data about where defects are, so the only faithful way to\nadmit it is to turn it into the same kind of object the generator already\nproduces for defects: analytic geometry records. Connected components of the\nmask are reduced to volume- and moment-matched superellipsoids and appended to\nthe pore-record stream, which is exactly what ``pores`` emits.\n\nConsequences, all of them deliberate:\n\n* The voxel and mesh fields are byte-identical whether or not a mask is\n  imported, exactly as with ``pores``. Painting the mask into ``material_id``\n  would give the two backends different structures and would weld the geometry\n  to one damage law, which is the same reason ``pores`` is records-only.\n* The records inherit the pore invariants: they clear the face exclusion shell\n  (checked, and a violation fails the run rather than being trimmed away), and\n  they are resolution-independent physical geometry rather than a mask pinned to\n  whatever grid the microscope used.\n* Nothing here draws from an RNG. A mask is measured data, so the extraction is\n  a pure deterministic function of the file and the placement; there is no\n  stream to namespace and the project seed does not enter.\n\nClearance against silicon pockets and sampled pores is deliberately *not*\nenforced: an imported position is a measurement, not a draw, and quietly moving\nit would be a worse answer than reporting the overlap. The manifest records how\nmany imported records sit inside a pocket.",
+      "properties": {
+        "contributes": {
+          "const": "pore_records",
+          "default": "pore_records",
+          "description": "What the mask contributes to the generation. Only 'pore_records' exists, and it is spelled out rather than assumed: a voxel overlay is not an option here, because it would break the invariant that stochastic and imported structure enters the sampling model instead of editing a finished array.",
+          "title": "Contributes",
+          "type": "string"
+        },
+        "dataset": {
+          "default": "mask",
+          "description": "NPZ key or HDF5 dataset path. Ignored for a bare .npy file.",
+          "minLength": 1,
+          "title": "Dataset",
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "exclusion_shell_voxels": {
+          "default": 1,
+          "description": "Face exclusion shell the imported bodies must clear, in project voxels \u2014 the same shell 'silicon' and 'pores' respect, for the same reason.",
+          "minimum": 1,
+          "title": "Exclusion Shell Voxels",
+          "type": "integer"
+        },
+        "exponent": {
+          "default": 2.0,
+          "description": "Superellipsoid exponent of the equivalent bodies; 2.0 is an ellipsoid.",
+          "maximum": 8.0,
+          "minimum": 2.0,
+          "title": "Exponent",
+          "type": "number"
+        },
+        "family": {
+          "default": "imported",
+          "description": "Family name stamped on every record extracted from this mask.",
+          "minLength": 1,
+          "title": "Family",
+          "type": "string"
+        },
+        "max_components": {
+          "default": 4096,
+          "description": "Ceiling on retained components. Exceeding it is an error, not a truncation: silently keeping the first N would make the record set depend on labelling order.",
+          "minimum": 1,
+          "title": "Max Components",
+          "type": "integer"
+        },
+        "min_voxels": {
+          "default": 1,
+          "description": "Components smaller than this are dropped as speckle. The count of dropped components is reported in the manifest rather than passed over in silence.",
+          "minimum": 1,
+          "title": "Min Voxels",
+          "type": "integer"
+        },
+        "orientation": {
+          "default": "principal_axes",
+          "description": "'principal_axes' matches each component's second-moment ellipsoid and records the rotation as a quaternion; 'axis_aligned' matches the axis-aligned second moments and records the identity rotation.",
+          "enum": [
+            "principal_axes",
+            "axis_aligned"
+          ],
+          "title": "Orientation",
+          "type": "string"
+        },
+        "origin": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "description": "Additional offset applied on top of 'placement', in project units.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Origin",
+          "type": "array"
+        },
+        "path": {
+          "description": "NPY/NPZ/HDF5 file holding a 3D integer or boolean mask. A relative path is resolved against the directory of the YAML file when the project is loaded with load_project().",
+          "format": "path",
+          "title": "Path",
+          "type": "string"
+        },
+        "placement": {
+          "default": "center",
+          "description": "How the mask footprint maps into the cell. 'center' centres it, 'origin' puts its lower corner at the cell origin, and 'tile' repeats it across x and y \u2014 which requires the footprint to divide the cell extents exactly, since a partial tile would emit truncated bodies.",
+          "enum": [
+            "center",
+            "origin",
+            "tile"
+          ],
+          "title": "Placement",
+          "type": "string"
+        },
+        "spacing": {
+          "description": "Physical size of one MASK voxel, in project units. The mask has its own grid; it is not required to match 'voxel.spacing', and nothing is resampled onto the project grid.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Spacing",
+          "type": "array"
+        },
+        "threshold": {
+          "default": 1,
+          "description": "Mask values greater than or equal to this count as defect.",
+          "minimum": 1,
+          "title": "Threshold",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "spacing"
+      ],
+      "title": "ImportedDefectMaskSpec",
+      "type": "object"
+    },
+    "LaminateSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "layers": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "matrix": "#/$defs/MatrixLayerSpec",
+                "ud": "#/$defs/UDLayerSpec",
+                "woven": "#/$defs/WovenLayerSpec"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/WovenLayerSpec"
+              },
+              {
+                "$ref": "#/$defs/UDLayerSpec"
+              },
+              {
+                "$ref": "#/$defs/MatrixLayerSpec"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Layers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "layers"
+      ],
+      "title": "LaminateSpec",
+      "type": "object"
+    },
+    "LocationWeightsSpec": {
+      "additionalProperties": false,
+      "description": "Relative weights over the silicon location classes; normalized on use.",
+      "properties": {
+        "interface": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Interface",
+          "type": "number"
+        },
+        "matrix": {
+          "default": 1.0,
+          "minimum": 0.0,
+          "title": "Matrix",
+          "type": "number"
+        },
+        "warp": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Warp",
+          "type": "number"
+        },
+        "weft": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Weft",
+          "type": "number"
+        }
+      },
+      "title": "LocationWeightsSpec",
+      "type": "object"
+    },
+    "MaterialSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "id": {
+          "maximum": 65535,
+          "minimum": 0,
+          "title": "Id",
+          "type": "integer"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "properties": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "title": "Properties",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "MaterialSpec",
+      "type": "object"
+    },
+    "MatrixLayerSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "interlayer": {
+          "default": true,
+          "title": "Interlayer",
+          "type": "boolean"
+        },
+        "material_id": {
+          "maximum": 65535,
+          "minimum": 0,
+          "title": "Material Id",
+          "type": "integer"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "thickness": {
+          "exclusiveMinimum": 0,
+          "title": "Thickness",
+          "type": "number"
+        },
+        "type": {
+          "const": "matrix",
+          "default": "matrix",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "thickness",
+        "material_id"
+      ],
+      "title": "MatrixLayerSpec",
+      "type": "object"
+    },
+    "MeshSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "cells_along": {
+          "default": 48,
+          "minimum": 3,
+          "title": "Cells Along",
+          "type": "integer"
+        },
+        "cells_per_layer": {
+          "default": 2,
+          "minimum": 1,
+          "title": "Cells Per Layer",
+          "type": "integer"
+        },
+        "cells_width": {
+          "default": 12,
+          "minimum": 1,
+          "title": "Cells Width",
+          "type": "integer"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "formats": {
+          "items": {
+            "enum": [
+              "npz",
+              "vtu"
+            ],
+            "type": "string"
+          },
+          "title": "Formats",
+          "type": "array"
+        },
+        "vtk_compression": {
+          "default": "none",
+          "description": "VTK XML compressor for the binary payload. Only meaningful with vtk_encoding='binary', because VTK XML compresses the binary blocks and not the ASCII text.",
+          "enum": [
+            "none",
+            "zlib",
+            "lzma"
+          ],
+          "title": "Vtk Compression",
+          "type": "string"
+        },
+        "vtk_encoding": {
+          "default": "ascii",
+          "description": "VTU payload encoding. 'ascii' is the built-in writer and stays the default so no existing output changes. 'binary' routes the write through the optional 'vtkio' extra (meshio), which is imported lazily and named in the error when it is missing.",
+          "enum": [
+            "ascii",
+            "binary"
+          ],
+          "title": "Vtk Encoding",
+          "type": "string"
+        }
+      },
+      "title": "MeshSpec",
+      "type": "object"
+    },
+    "OutputSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "basename": {
+          "default": "microstructure",
+          "minLength": 1,
+          "title": "Basename",
+          "type": "string"
+        },
+        "directory": {
+          "default": "outputs",
+          "format": "path",
+          "title": "Directory",
+          "type": "string"
+        },
+        "overwrite": {
+          "default": false,
+          "title": "Overwrite",
+          "type": "boolean"
+        }
+      },
+      "title": "OutputSpec",
+      "type": "object"
+    },
+    "PatternSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "harness": {
+          "default": 5,
+          "minimum": 3,
+          "title": "Harness",
+          "type": "integer"
+        },
+        "kind": {
+          "default": "plain",
+          "enum": [
+            "plain",
+            "twill",
+            "satin",
+            "custom"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "matrix": {
+          "anyOf": [
+            {
+              "items": {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Matrix"
+        },
+        "over": {
+          "default": 2,
+          "minimum": 1,
+          "title": "Over",
+          "type": "integer"
+        },
+        "step": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Step",
+          "type": "integer"
+        },
+        "under": {
+          "default": 2,
+          "minimum": 1,
+          "title": "Under",
+          "type": "integer"
+        },
+        "warp_face": {
+          "default": true,
+          "title": "Warp Face",
+          "type": "boolean"
+        }
+      },
+      "title": "PatternSpec",
+      "type": "object"
+    },
+    "PoreFamilySpec": {
+      "additionalProperties": false,
+      "description": "One named pore population: a count, a shape, and where it is allowed to sit.\n\nFamilies exist because a real MI SiC/SiC cell carries several distinct pore\npopulations at once \u2014 delamination-like penny cracks at ply interfaces, rounded\nmatrix voids, tow-internal voids \u2014 and one flat ``count``/``shape`` block can\ndescribe only one of them. Each family draws from its own RNG stream\n(``\"<pores namespace>:<family name>\"``), so adding, removing, or renaming a\nfamily cannot reshuffle the ones already there.\n\nEvery voxel-denominated field is at **generation** resolution, exactly as in\n``silicon``.",
+      "properties": {
+        "aspect_ratio_max": {
+          "anyOf": [
+            {
+              "maximum": 8.0,
+              "minimum": 1.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Aspect Ratio Max"
+        },
+        "count": {
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "exponent": {
+          "anyOf": [
+            {
+              "maximum": 8.0,
+              "minimum": 2.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exponent"
+        },
+        "exponent_range": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VoxelRangeSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "location": {
+          "default": "any",
+          "enum": [
+            "any",
+            "matrix",
+            "warp",
+            "weft",
+            "interface"
+          ],
+          "title": "Location",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "orientation": {
+          "default": "axis_aligned",
+          "enum": [
+            "axis_aligned",
+            "random"
+          ],
+          "title": "Orientation",
+          "type": "string"
+        },
+        "semi_axis_ratios": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Fixed x:y:z proportions for every pore in the family; only the volume is drawn. Replaces the random per-axis aspect draw, which is what lets a family state 'elongated along x' (e.g. voids following warp tows) instead of scattering its long axis over the three grid directions.",
+          "title": "Semi Axis Ratios"
+        },
+        "shape": {
+          "default": "ellipsoid",
+          "enum": [
+            "sphere",
+            "ellipsoid",
+            "superellipsoid",
+            "penny"
+          ],
+          "title": "Shape",
+          "type": "string"
+        },
+        "size_voxels": {
+          "$ref": "#/$defs/VoxelRangeSpec"
+        },
+        "thickness_voxels": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Thickness Voxels"
+        }
+      },
+      "required": [
+        "name",
+        "count",
+        "size_voxels"
+      ],
+      "title": "PoreFamilySpec",
+      "type": "object"
+    },
+    "PoreSpec": {
+      "additionalProperties": false,
+      "description": "Pore geometry records. These never touch the voxel or cell fields.\n\nA pore is a kappa-floored damaged solid downstream, not a void, so it inherits\nwhatever phase it landed on. NW_microgen ships the geometry list; the\nsimulation-side seeder turns each record into step-0 damage under the law it is\nactually solving, which is why baking a mask here would be wrong.\n\nTwo ways to say what to place, and they are mutually exclusive:\n\n* ``families`` \u2014 one or more named populations (v0.4.1, preferred).\n* the flat ``count`` / ``size_voxels`` / ``shape`` / ``aspect_ratio_max`` /\n  ``exponent_range`` fields \u2014 the v0.4 surface, kept working as one implicit\n  family named ``default`` with ``location: any``. Deprecated but not removed;\n  it also keeps the v0.4 RNG stream, so a v0.4 config still reproduces its\n  v0.4 pore records exactly.",
+      "properties": {
+        "aspect_ratio_max": {
+          "default": 2.0,
+          "maximum": 8.0,
+          "minimum": 1.0,
+          "title": "Aspect Ratio Max",
+          "type": "number"
+        },
+        "count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "exclusion_shell_voxels": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Exclusion Shell Voxels",
+          "type": "integer"
+        },
+        "exponent_range": {
+          "$ref": "#/$defs/VoxelRangeSpec"
+        },
+        "families": {
+          "items": {
+            "$ref": "#/$defs/PoreFamilySpec"
+          },
+          "title": "Families",
+          "type": "array"
+        },
+        "interface_shell_voxels": {
+          "default": 2.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Interface Shell Voxels",
+          "type": "number"
+        },
+        "max_attempts_per_pore": {
+          "default": 2000,
+          "minimum": 1,
+          "title": "Max Attempts Per Pore",
+          "type": "integer"
+        },
+        "min_clearance_voxels": {
+          "default": 2.0,
+          "minimum": 0.0,
+          "title": "Min Clearance Voxels",
+          "type": "number"
+        },
+        "seed_namespace": {
+          "default": "pores",
+          "minLength": 1,
+          "title": "Seed Namespace",
+          "type": "string"
+        },
+        "shape": {
+          "default": "ellipsoid",
+          "enum": [
+            "sphere",
+            "ellipsoid",
+            "superellipsoid"
+          ],
+          "title": "Shape",
+          "type": "string"
+        },
+        "size_voxels": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VoxelRangeSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "target_volume_fraction": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1.0,
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional manifest CHECK on the summed analytic pore volume. It is a verdict, not a sizing driver: pore sizes come from the per-family 'size_voxels' ranges and are never rescaled to hit this number.",
+          "title": "Target Volume Fraction"
+        },
+        "vf_tolerance": {
+          "default": 0.1,
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Vf Tolerance",
+          "type": "number"
+        }
+      },
+      "title": "PoreSpec",
+      "type": "object"
+    },
+    "SiliconSpec": {
+      "additionalProperties": false,
+      "description": "Residual free silicon, as a seeded pocket process in material coordinates.\n\nPockets are analytic superellipsoids evaluated by the same classifier that\nalready decides matrix/warp/weft, so both backends see one structure and the\nresult is resolution independent. All voxel-count parameters are defined at\n**generation** resolution; on a coarsened combo-voxel path a 64-voxel pocket\nbecomes roughly one coarse cell and survives as a fraction, not a mask.",
+      "properties": {
+        "aspect_ratio_max": {
+          "default": 2.0,
+          "maximum": 8.0,
+          "minimum": 1.0,
+          "title": "Aspect Ratio Max",
+          "type": "number"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "exclusion_shell_voxels": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Exclusion Shell Voxels",
+          "type": "integer"
+        },
+        "interface_shell_voxels": {
+          "default": 2.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Interface Shell Voxels",
+          "type": "number"
+        },
+        "location_weights": {
+          "$ref": "#/$defs/LocationWeightsSpec"
+        },
+        "material_id": {
+          "maximum": 65535,
+          "minimum": 0,
+          "title": "Material Id",
+          "type": "integer"
+        },
+        "max_center_attempts": {
+          "default": 64,
+          "minimum": 1,
+          "title": "Max Center Attempts",
+          "type": "integer"
+        },
+        "max_pockets": {
+          "default": 20000,
+          "minimum": 1,
+          "title": "Max Pockets",
+          "type": "integer"
+        },
+        "min_clearance_voxels": {
+          "default": 2.0,
+          "minimum": 0.0,
+          "title": "Min Clearance Voxels",
+          "type": "number"
+        },
+        "pocket_count": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Exact number of pockets to place. When set, pocket volumes are allocated to sum to 'target_volume_fraction' within the 'pocket_voxels' bounds (clip-and-redistribute) rather than drawn until the target is reached. Leaving it unset keeps the volume-fraction-driven loop byte-identical.",
+          "title": "Pocket Count"
+        },
+        "pocket_voxels": {
+          "$ref": "#/$defs/VoxelRangeSpec"
+        },
+        "seed_namespace": {
+          "default": "silicon",
+          "minLength": 1,
+          "title": "Seed Namespace",
+          "type": "string"
+        },
+        "shape_exponent": {
+          "default": 2.0,
+          "maximum": 8.0,
+          "minimum": 2.0,
+          "title": "Shape Exponent",
+          "type": "number"
+        },
+        "target_volume_fraction": {
+          "exclusiveMaximum": 1.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Target Volume Fraction",
+          "type": "number"
+        },
+        "vf_tolerance": {
+          "default": 0.05,
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Vf Tolerance",
+          "type": "number"
+        }
+      },
+      "required": [
+        "material_id",
+        "target_volume_fraction",
+        "pocket_voxels"
+      ],
+      "title": "SiliconSpec",
+      "type": "object"
+    },
+    "TowSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "fiber_volume_fraction": {
+          "default": 0.4,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Fiber Volume Fraction",
+          "type": "number"
+        },
+        "height": {
+          "exclusiveMinimum": 0,
+          "title": "Height",
+          "type": "number"
+        },
+        "phase": {
+          "default": 0.0,
+          "title": "Phase",
+          "type": "number"
+        },
+        "section_power": {
+          "default": 2.5,
+          "minimum": 1.0,
+          "title": "Section Power",
+          "type": "number"
+        },
+        "spacing": {
+          "exclusiveMinimum": 0,
+          "title": "Spacing",
+          "type": "number"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "number"
+        }
+      },
+      "required": [
+        "spacing",
+        "width",
+        "height"
+      ],
+      "title": "TowSpec",
+      "type": "object"
+    },
+    "UDLayerSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "angle_deg": {
+          "default": 0.0,
+          "title": "Angle Deg",
+          "type": "number"
+        },
+        "fiber_volume_fraction": {
+          "default": 0.5,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Fiber Volume Fraction",
+          "type": "number"
+        },
+        "material_id": {
+          "maximum": 65535,
+          "minimum": 0,
+          "title": "Material Id",
+          "type": "integer"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "thickness": {
+          "exclusiveMinimum": 0,
+          "title": "Thickness",
+          "type": "number"
+        },
+        "type": {
+          "const": "ud",
+          "default": "ud",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "thickness",
+        "material_id"
+      ],
+      "title": "UDLayerSpec",
+      "type": "object"
+    },
+    "ValidationSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "periodic_axes": {
+          "description": "In-plane axes the laminate is expected to repeat along. Declaring an axis turns on a translational periodicity check during generation.",
+          "items": {
+            "enum": [
+              "x",
+              "y"
+            ],
+            "type": "string"
+          },
+          "title": "Periodic Axes",
+          "type": "array"
+        },
+        "periodicity_tolerance": {
+          "default": 0.0,
+          "description": "Permitted fraction of mismatching sample points per periodic axis.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Periodicity Tolerance",
+          "type": "number"
+        }
+      },
+      "title": "ValidationSpec",
+      "type": "object"
+    },
+    "VariabilitySpec": {
+      "additionalProperties": false,
+      "description": "Layer-uniform jitter of the analytic weave parameters.\n\nEvery amplitude is a *half-width*: the draw is uniform on ``[-a, +a]``, taken\nonce per layer (and once per tow family where it applies), never per point. A\nper-point draw would not be a microstructure, it would be noise. Jitter is\napplied to the spec before sampling, so both backends see the same perturbed\ngeometry \u2014 nothing here edits a finished array.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "nesting_offset": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Nesting Offset",
+          "type": "number"
+        },
+        "ply_angle_deg": {
+          "default": 0.0,
+          "maximum": 15.0,
+          "minimum": 0.0,
+          "title": "Ply Angle Deg",
+          "type": "number"
+        },
+        "seed_namespace": {
+          "default": "variability",
+          "minLength": 1,
+          "title": "Seed Namespace",
+          "type": "string"
+        },
+        "tow_height_relative": {
+          "default": 0.0,
+          "maximum": 0.5,
+          "minimum": 0.0,
+          "title": "Tow Height Relative",
+          "type": "number"
+        },
+        "tow_phase": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Tow Phase",
+          "type": "number"
+        },
+        "tow_width_relative": {
+          "default": 0.0,
+          "maximum": 0.5,
+          "minimum": 0.0,
+          "title": "Tow Width Relative",
+          "type": "number"
+        }
+      },
+      "title": "VariabilitySpec",
+      "type": "object"
+    },
+    "VoxelRangeSpec": {
+      "additionalProperties": false,
+      "description": "An inclusive range measured in voxels **at generation resolution**.",
+      "properties": {
+        "max": {
+          "exclusiveMinimum": 0.0,
+          "title": "Max",
+          "type": "number"
+        },
+        "min": {
+          "exclusiveMinimum": 0.0,
+          "title": "Min",
+          "type": "number"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "title": "VoxelRangeSpec",
+      "type": "object"
+    },
+    "VoxelSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "chunk_size_x": {
+          "default": 32,
+          "minimum": 1,
+          "title": "Chunk Size X",
+          "type": "integer"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "formats": {
+          "items": {
+            "enum": [
+              "npz",
+              "vti"
+            ],
+            "type": "string"
+          },
+          "title": "Formats",
+          "type": "array"
+        },
+        "padding_cells": {
+          "default": 0,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Padding Cells",
+          "type": "integer"
+        },
+        "spacing": {
+          "default": [
+            0.1,
+            0.1,
+            0.1
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Spacing",
+          "type": "array"
+        }
+      },
+      "title": "VoxelSpec",
+      "type": "object"
+    },
+    "WeaveSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "crossover_gap": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Crossover Gap",
+          "type": "number"
+        },
+        "matrix_material_id": {
+          "maximum": 65535,
+          "minimum": 0,
+          "title": "Matrix Material Id",
+          "type": "integer"
+        },
+        "pattern": {
+          "$ref": "#/$defs/PatternSpec"
+        },
+        "warp": {
+          "$ref": "#/$defs/TowSpec"
+        },
+        "warp_material_id": {
+          "maximum": 65535,
+          "minimum": 0,
+          "title": "Warp Material Id",
+          "type": "integer"
+        },
+        "weft": {
+          "$ref": "#/$defs/TowSpec"
+        },
+        "weft_material_id": {
+          "maximum": 65535,
+          "minimum": 0,
+          "title": "Weft Material Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "warp",
+        "weft",
+        "matrix_material_id",
+        "warp_material_id",
+        "weft_material_id"
+      ],
+      "title": "WeaveSpec",
+      "type": "object"
+    },
+    "WovenLayerSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "angle_deg": {
+          "default": 0.0,
+          "title": "Angle Deg",
+          "type": "number"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "nesting_offset": {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Nesting Offset",
+          "type": "array"
+        },
+        "thickness": {
+          "exclusiveMinimum": 0,
+          "title": "Thickness",
+          "type": "number"
+        },
+        "type": {
+          "const": "woven",
+          "default": "woven",
+          "title": "Type",
+          "type": "string"
+        },
+        "weave": {
+          "$ref": "#/$defs/WeaveSpec"
+        }
+      },
+      "required": [
+        "name",
+        "thickness",
+        "weave"
+      ],
+      "title": "WovenLayerSpec",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "combo_voxel": {
+      "$ref": "#/$defs/ComboVoxelSpec"
+    },
+    "defects": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DefectsSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "domain": {
+      "discriminator": {
+        "mapping": {
+          "elbow": "#/$defs/ElbowDomainSpec",
+          "flat": "#/$defs/FlatDomainSpec"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/FlatDomainSpec"
+        },
+        {
+          "$ref": "#/$defs/ElbowDomainSpec"
+        }
+      ],
+      "title": "Domain"
+    },
+    "laminate": {
+      "$ref": "#/$defs/LaminateSpec"
+    },
+    "materials": {
+      "items": {
+        "$ref": "#/$defs/MaterialSpec"
+      },
+      "minItems": 1,
+      "title": "Materials",
+      "type": "array"
+    },
+    "mesh": {
+      "$ref": "#/$defs/MeshSpec"
+    },
+    "name": {
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "output": {
+      "$ref": "#/$defs/OutputSpec"
+    },
+    "pores": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PoreSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "schema_version": {
+      "const": "0.5",
+      "default": "0.5",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "seed": {
+      "default": 0,
+      "description": "Project seed for the stochastic generators. Every stream is derived from it by namespace, so 'variability', 'silicon', and 'pores' stay independent of one another. With all three features disabled the generators are purely analytic and the seed changes nothing.",
+      "title": "Seed",
+      "type": "integer"
+    },
+    "silicon": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SiliconSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "units": {
+      "default": "mm",
+      "minLength": 1,
+      "title": "Units",
+      "type": "string"
+    },
+    "validation": {
+      "$ref": "#/$defs/ValidationSpec"
+    },
+    "variability": {
+      "$ref": "#/$defs/VariabilitySpec"
+    },
+    "void_material_id": {
+      "default": 0,
+      "maximum": 65535,
+      "minimum": 0,
+      "title": "Void Material Id",
+      "type": "integer"
+    },
+    "voxel": {
+      "$ref": "#/$defs/VoxelSpec"
+    }
+  },
+  "required": [
+    "name",
+    "materials",
+    "domain",
+    "laminate"
+  ],
+  "title": "ProjectSpec",
+  "type": "object"
+}

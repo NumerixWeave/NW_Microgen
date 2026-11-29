@@ -1,0 +1,107 @@
+{
+  "v01_five_harness_satin.yaml": {
+    "volume": {
+      "fiber_volume_fraction": "fd8f883f78e6fe8d0e62d90d889ace3c930cde93dd19d055133b27a65c14b29d",
+      "inside": "700225aade81ae4685a1934e62b40a065c61607ceccf93f80855c747e701c92d",
+      "instance_id": "f5f8bd708e73b44ea7496b8dbf2c18d75cf6d7b0181f68dd96a3f448d245f184",
+      "material_id": "d61d25c3ddfa7c7517ad26fb4b76001c3121d070b7e29e7271984b47774cbac7",
+      "orientation_e1": "f45210ac871959a91219da5ae5b33b9eb87ddb593ecf51094c2b2f116b0df7d5",
+      "orientation_e2": "044085748d2dbd230fa513a2d36c5208e0a9a6eaaa53ae78a1333ce7ee3e90d7",
+      "ply_id": "c65206769723a13afe80c0d925531639ceef9c2eb97eee3b1b542739ec40597f",
+      "role_id": "aa79055a9b5a3853e458a9e5109ef326defdf1c2e60472b0cb392f1df3600290"
+    },
+    "volume_shape": [
+      40,
+      40,
+      8
+    ]
+  },
+  "v01_plain_weave.yaml": {
+    "volume": {
+      "fiber_volume_fraction": "b5fbd3e5483b6c47054343289ff7ed1b5b8f49764a8654c71c8785103f31b13f",
+      "inside": "b44391f206168cd968bdabee69566d4926087a420750ad7977f7e8ee7d15c6b4",
+      "instance_id": "8582da8ba39cb42b10210380e6a0c8c72ec0a469b096fa56db2fe0408820f708",
+      "material_id": "06ce5cd199c34bb07a9efbced46226be0d4d24bf795cae17c80f54af7001d7e5",
+      "orientation_e1": "676d54ae276543140500079a4be7a91c6a3c391e919f9eeb504f9bcada3e6796",
+      "orientation_e2": "e44dab1e82759ae031af0162f7a0c79e9c948b6757b12d7b33222229c6b57f39",
+      "ply_id": "56a43ef88ddfcd0f56f7dd973312c0e73d62f59655c01d7b4e59aaa3be8b3fb6",
+      "role_id": "cb83a2e1ca5f4f4847c3e81c3b3f04d000c5dbaaff184a99f40551cd7e54a564"
+    },
+    "volume_shape": [
+      20,
+      20,
+      8
+    ]
+  },
+  "v02_mixed_laminate.yaml": {
+    "volume": {
+      "fiber_volume_fraction": "79ea79c7f40e4862a287409853903402778404d87206c080257291881a90ea45",
+      "inside": "3f214ae5b99bfae30fd1a33f7d883feeb4f8799e6b1270329fa68b76533ab373",
+      "instance_id": "1fa01475f9eed0e0bb264e89c779730453645ad5852a21cc243cff0a6444b045",
+      "material_id": "3fcab5cb7099883d5c21b87c05800e11883ffb7bfa6a499576ca721dc5e3079f",
+      "orientation_e1": "8d3f5bfb4715b80870ec1c0d8eea540d45b764104bd52f6c7bd8a0dea2927952",
+      "orientation_e2": "34e2c726ac80cc6915c9345e3f815ddcb80b1500db1f1f15c5dd73b8add5927a",
+      "ply_id": "3f2221bf23c4c698dde2bd653d80b27cda2f5a77a976632b33fb190d925860b2",
+      "role_id": "cea5bf0eee399a9ee48923173643672be284c7da510272a5c9233fb194e5eb04"
+    },
+    "volume_shape": [
+      30,
+      20,
+      25
+    ]
+  },
+  "v03_elbow.yaml": {
+    "mesh": {
+      "fiber_volume_fraction": "cb44ea5b4a51c2845c199ea65c0fc140abc20f835d74e8851a505e0541f80fa4",
+      "inside": "aaff6c8323b510decded116b6b96d9ecb5299f0e4524f71d006263bf9e55edf9",
+      "instance_id": "980a9bef8f380374d6108d988168439ecc84f07f90bbedf7a1e9dabc28fc3f7e",
+      "material_id": "5294be4e245e651ff618ea601d8ec284269e93fa3e0e43c49e3a68e7821bd8fc",
+      "orientation_e1": "17ca8a09ac0fe52b2299d7133e9725721c5aeddb03acfb50d8a7a731686b9b22",
+      "orientation_e2": "271ee8cd7a9b6b9abe59aad4189c4838fbe9fc82303f0e61b3763c576e196ac2",
+      "ply_id": "383a3748a61afee0fbe609d73a3002769b9e05e794ac62a7ca2cabe88444e297",
+      "role_id": "169e5ceb34b615233cdf8ea709ff2ff159fbd3bcd94808f7ca194bece6a92852"
+    },
+    "volume": {
+      "fiber_volume_fraction": "35e2c8c25fa628a6feb528eb30c5a21f79dbf6f9ab72879734f8deb9ab0544e8",
+      "inside": "aea5f991450bb7b259c08e68a596063142d3342e5d9e685b14e8fa5d3ecb61bc",
+      "instance_id": "1417cdb6381382a178c150773d9f41737f7e92207c387104e0c392305b964984",
+      "material_id": "3c275c4215ff857c91e64ffa16ec6d610844d7c0d19a06e7a9160a906f9f1a21",
+      "orientation_e1": "bda7b7102872dd031effd96c3df10a538831e98b8f3fb73983cfbf31c0034902",
+      "orientation_e2": "ec05e48de9008d7667e047286b833c85851cd9e757c063c0af2016a956a57afd",
+      "ply_id": "b3439e1177bf67f1bab08f44af3cb17d66493b7b1570580e5b795eee4064ac1c",
+      "role_id": "1262b1a4c97c8e799e83b012900f31605a7f5afe251d1966dd767874405b7aeb"
+    },
+    "volume_shape": [
+      40,
+      15,
+      40
+    ]
+  },
+  "v05_flat_periodic_mesh.yaml": {
+    "mesh": {
+      "fiber_volume_fraction": "6d6aa1d3c8b12c53a673e37e5a2a28173e62b40865a517b53f6d150b242efb37",
+      "inside": "776f41a5335f221d6e406c678069b49c6c603742cadf34f3af78d9dbaa917942",
+      "instance_id": "ef528be0b96e65323f416617a581d67c58f7601f552684b7c3c9da30b014b499",
+      "material_id": "855f7e045cbcb84a42555385a8fdb3a5fc876060069e115855fcfa0fb0cf80fe",
+      "orientation_e1": "a8f8fcbe7ecbb227f5dd6f46f5ef55f61dbe164516c1af5bb98650482f1c7e90",
+      "orientation_e2": "9359d9f7c298063fb3f8f7b536ed487befdc57e1cc1f6575eee69eb8242f1dad",
+      "ply_id": "e61f41d57db208c5f92a35c4ce7198570924a3fc87eeba83441fceee5d6a2865",
+      "role_id": "7bedf6ee2c90007d148c43e3ca5bd1b17f0cb6f2f6026b443095e27012c6d5fa"
+    },
+    "volume": {
+      "fiber_volume_fraction": "b5fbd3e5483b6c47054343289ff7ed1b5b8f49764a8654c71c8785103f31b13f",
+      "inside": "b44391f206168cd968bdabee69566d4926087a420750ad7977f7e8ee7d15c6b4",
+      "instance_id": "8582da8ba39cb42b10210380e6a0c8c72ec0a469b096fa56db2fe0408820f708",
+      "material_id": "06ce5cd199c34bb07a9efbced46226be0d4d24bf795cae17c80f54af7001d7e5",
+      "orientation_e1": "676d54ae276543140500079a4be7a91c6a3c391e919f9eeb504f9bcada3e6796",
+      "orientation_e2": "e44dab1e82759ae031af0162f7a0c79e9c948b6757b12d7b33222229c6b57f39",
+      "ply_id": "56a43ef88ddfcd0f56f7dd973312c0e73d62f59655c01d7b4e59aaa3be8b3fb6",
+      "role_id": "cb83a2e1ca5f4f4847c3e81c3b3f04d000c5dbaaff184a99f40551cd7e54a564"
+    },
+    "volume_shape": [
+      20,
+      20,
+      8
+    ]
+  }
+}
