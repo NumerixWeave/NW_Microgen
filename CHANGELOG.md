@@ -18,7 +18,7 @@ Every release, in this order:
 4. Add the entry below.
 5. `uv run pytest`, `uv run ruff check .`, `./scripts/smoke_examples.sh`.
 
-## Unreleased
+## Public beta - 2026-12-09
 
 Additive; `schema_version` stays `"0.5"` and existing configurations are unaffected
 to the byte (families without the new field keep their exact RNG draw sequence).

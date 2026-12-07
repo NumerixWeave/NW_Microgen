@@ -33,6 +33,63 @@ Keep the bundle together. The native schema 0.5 manifest contains the resolved p
 
 For laminate recipes, both VTK files carry the eight native cell fields. In the plain/twill recipes, material 1 represents matrix and material 2 both tow families. Role and instance IDs distinguish warp and weft. The generator supplies global orientation_e1 (tow direction) and orientation_e2 (secondary axis), with zero vectors for unoriented matrix. The fiber_volume_fraction field describes the material inside each sampled cell. The manifest's by_material fractions describe how much volume each phase occupies.
 
+## Solver handoff
+
+### TiFEM composite boxels
+
+Use the mesh and geometry from the same [TiFEM Cartesian Hex8 ComboVoxel export](independent-assignment.md). Run TiFEM from the export directory so both paths resolve. The mesh coordinates are in metres. The geometry has one row per element in mesh-file order.
+
+```yaml
+allow_experimental: true
+mesh:
+  file: tifem/mesh.inp
+  element_type: hex8
+composite_boxel:
+  geometry: tifem/geometry.npz
+  interface:
+    model: chen2021
+    t0n: 30.0e6
+    t0t: 40.0e6
+    GIc: 100.0
+    GIIc: 150.0
+```
+
+The interface values are examples in SI units. Supply measured values and an isotropic elastic material card for each phase in the export's `material_to_phase` map.
+
+### TiFFT voxel file
+
+Generate the unpadded native plain-weave example from the checkout.
+
+```sh
+nw-microgen generate examples/v01_plain_weave.yaml -o out/plain
+```
+
+This example assigns Microgen material IDs 1, 2 and 3 to matrix, warp and weft. Map them to TiFFT phase IDs 0, 1 and 2 and use those IDs for the corresponding material cards. Write the XYZ array and its three spacings in metres.
+
+```python
+import numpy as np
+
+with np.load("out/plain/plain-sic-sic-voxels.npz", allow_pickle=False) as volume:
+    material = volume["field__material_id"]
+    if not np.array_equal(np.unique(material), [1, 2, 3]):
+        raise ValueError("Expected the three materials of the unpadded plain-weave example")
+    phase = np.array([0, 1, 2], dtype=np.int32)[material - 1]
+    spacing = volume["grid_spacing"] * 1e-3  # mm to m
+    np.savez_compressed("plain-fft.npz", phase=phase, spacing=spacing)
+```
+
+Use the following fragment in the TiFFT deck. The solver uses the deck's grid spacing. The NPZ spacing lets a reader cross-check all three axes.
+
+```yaml
+grid:
+  dims: [20, 20, 8]
+  spacing: [0.0001, 0.0001, 0.000055]
+microstructure:
+  type: voxel_file
+  params:
+    path: plain-fft.npz
+```
+
 ## Unit-cell recipes
 
 The oblique reference, inclusions, short fibers and grains use normalized unit-cell coordinates and declare X/Y/Z periodic translations. Select **Generate VTK and preview** to write a labeled NPZ, VTI, shared-node Hex8 VTU, resolved request and manifest. Grid spacing and tuple order are explicit. Only fields supplied by that generator are written. For grains, `orientation_quaternion` is active crystal-to-specimen in w,x,y,z order. The base orientation ID, grain ID, and material ID have independent meanings.
