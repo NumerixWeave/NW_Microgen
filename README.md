@@ -24,9 +24,8 @@ See [NOTICE.md](NOTICE.md) for attribution.
 
 The paired release workflow was tested on Apple Silicon macOS with the installed
 Microgen wheel and Blender 5.3. On Ubuntu 24.04 ARM64, the wheel installed and
-exported the synthetic elbow with Gmsh 4.15.2 with Netgen. Two legacy tests
-that hash exact floating-point metadata still fail on that host due to tiny
-rounding differences; the tested voxel fields match macOS byte for byte.
+exported the synthetic elbow with Gmsh 4.15.2 with Netgen. The tested voxel fields
+match macOS byte for byte.
 Ubuntu's stock Gmsh 4.12.1 lacks features needed by some mesh presets.
 The Microgen authoring panel on Linux, Linux x86-64, and Windows have not been tested.
 
@@ -158,7 +157,7 @@ Every voxel and mesh cell carries:
 |---|---|---|
 | `material_id` | `uint16` | Constitutive material identifier |
 | `ply_id` | `int16` | Zero-based laminate ply; `-1` outside the component |
-| `role_id` | `uint8` | Void, matrix, warp, weft, UD, or interlayer |
+| `role_id` | `uint8` | `VOID = 0`, `MATRIX = 1`, `WARP = 2`, `WEFT = 3`, `UD = 4`, `INTERLAYER = 5`, `SILICON = 6` |
 | `instance_id` | `int32` | Stable ply/tow instance identifier |
 | `orientation_e1` | `float32[3]` | Primary global material/fiber direction |
 | `orientation_e2` | `float32[3]` | Secondary global material direction |
