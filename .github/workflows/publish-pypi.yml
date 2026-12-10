@@ -1,0 +1,139 @@
+name: Publish to PyPI
+
+# Builds nw-microgen and uploads it through PyPI Trusted Publishing (OIDC); no API
+# token is stored anywhere.
+#
+# - A pushed tag `v<version>` (for example `v0.5.1`) publishes to PyPI. The run fails
+#   unless the tag's version equals `[project] version` in pyproject.toml and the
+#   tagged commit is on `main`.
+# - Manual dispatch builds the selected ref and uploads it to TestPyPI: a dry run of
+#   the same build, check and upload. A version already on TestPyPI is skipped.
+#
+# The build job has no OIDC permission; only the upload jobs can mint a token, and
+# only from the `pypi` / `testpypi` environments named in the trusted-publisher
+# entries on pypi.org and test.pypi.org.
+on:
+  push:
+    tags:
+      - "v[0-9]*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run per tag or ref. A running upload is never cancelled.
+concurrency:
+  group: publish-pypi-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and check
+    if: github.repository == 'NumerixWeave/NW_Microgen'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history, so the tagged commit can be compared with main.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Read the version and check it against the tag
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          if [[ "$EVENT" == "push" && "$TAG" != "v$version" ]]; then
+            echo "::error::tag $TAG differs from pyproject.toml version $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Publishing nw-microgen $version"
+
+      - name: Require the tagged commit to be on main
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_SHA ($GITHUB_REF_NAME) is not on main"
+            exit 1
+          fi
+
+      - name: Build sdist and wheel
+        run: uv build --out-dir dist
+
+      # Exactly one sdist and one wheel, of this version, with valid metadata, and the
+      # wheel installs into a clean environment and imports.
+      - name: Check the built artifacts
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          sdists=(dist/nw_microgen-"$VERSION".tar.gz)
+          wheels=(dist/nw_microgen-"$VERSION"-*.whl)
+          files=(dist/*)
+          if [[ ${#sdists[@]} -ne 1 || ${#wheels[@]} -ne 1 || ${#files[@]} -ne 2 ]]; then
+            echo "::error::expected one sdist and one wheel of $VERSION in dist/, found: ${files[*]}"
+            exit 1
+          fi
+          uvx twine check --strict dist/*
+          uv venv "$RUNNER_TEMP/check-venv"
+          uv pip install --python "$RUNNER_TEMP/check-venv" "${wheels[0]}"
+          "$RUNNER_TEMP/check-venv/bin/python" -c 'import nw_microgen; from nw_microgen.constants import PACKAGE_VERSION as v; import sys; sys.exit(0 if v == sys.argv[1] else f"PACKAGE_VERSION {v} != {sys.argv[1]}")' "$VERSION"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  pypi:
+    name: Upload to PyPI
+    needs: build
+    if: github.repository == 'NumerixWeave/NW_Microgen' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/nw-microgen/${{ needs.build.outputs.version }}/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  testpypi:
+    name: Upload to TestPyPI
+    needs: build
+    if: github.repository == 'NumerixWeave/NW_Microgen' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/nw-microgen/${{ needs.build.outputs.version }}/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true
